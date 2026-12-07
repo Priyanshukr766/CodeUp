@@ -34,40 +34,46 @@ export function AuthProvider({ children }) {
   }, []);
 
   const fetchDbUser = async (sessionUser) => {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', sessionUser.id)
-      .single();
-
-    if (error && error.code !== 'PGRST116') {
-      console.error('Error fetching db user:', error);
-    }
-    
-    // If user doesn't exist in DB yet, create them
-    if (!data && sessionUser) {
-      const { data: newUser, error: createError } = await supabase
+    try {
+      const { data, error } = await supabase
         .from('users')
-        .insert([{ 
-          id: sessionUser.id, 
-          email: sessionUser.email, 
-          name: sessionUser.user_metadata?.full_name 
-        }])
-        .select()
+        .select('*')
+        .eq('id', sessionUser.id)
         .single();
-        
-      if (!createError) {
-        setDbUser(newUser);
-      } else {
-        console.error('Error creating db user:', createError);
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error fetching db user:', error);
       }
-    } else {
-      setDbUser(data);
+      
+      // If user doesn't exist in DB yet, create them
+      if (!data && sessionUser) {
+        const { data: newUser, error: createError } = await supabase
+          .from('users')
+          .insert([{ 
+            id: sessionUser.id, 
+            email: sessionUser.email, 
+            name: sessionUser.user_metadata?.full_name 
+          }])
+          .select()
+          .single();
+          
+        if (!createError) {
+          setDbUser(newUser);
+        } else {
+          console.error('Error creating db user:', createError);
+        }
+      } else {
+        setDbUser(data);
+      }
+    } catch (err) {
+      console.error('Unexpected error fetching db user:', err);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const loginWithGoogle = async () => {
+    sessionStorage.setItem('codeup_oauth_pending', '1');
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

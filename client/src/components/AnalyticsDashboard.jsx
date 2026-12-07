@@ -10,8 +10,8 @@ import {
 } from 'recharts';
 import { LayoutDashboard, Calendar, Activity, BarChart2, TrendingUp, Target, RefreshCw } from 'lucide-react';
 
-export default function AnalyticsDashboard() {
-  const { dbUser, syncCodeforcesHandle } = useAuth();
+export default function AnalyticsDashboard({ onOpenAuth }) {
+  const { user, dbUser, loading: authLoading, syncCodeforcesHandle } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -29,9 +29,14 @@ export default function AnalyticsDashboard() {
   };
 
   useEffect(() => {
-    if (!dbUser || !dbUser.cf_handle) return;
+    if (authLoading) return;
+    if (!user || !dbUser?.cf_handle) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     fetchAnalytics();
-  }, [dbUser]);
+  }, [authLoading, user, dbUser]);
 
   const handleRefresh = async () => {
     if (!dbUser || !dbUser.cf_handle) return;
@@ -55,6 +60,29 @@ export default function AnalyticsDashboard() {
           <div className="skeleton line short"></div>
           <div className="skeleton line long"></div>
         </div>
+      </div>
+    );
+  }
+
+  if (!user || !dbUser?.cf_handle) {
+    return (
+      <div className="welcome-state">
+        
+        <h2>AI Coach &amp; Analytics</h2>
+        <p>
+          {!user
+            ? 'Log in or sign up and link your Codeforces handle to unlock personalized AI coaching and practice analytics.'
+            : 'Link your Codeforces handle to sync your submission history and unlock the AI Coach.'}
+        </p>
+        {onOpenAuth && (
+          <button
+            className="search-btn"
+            onClick={onOpenAuth}
+            style={{ marginTop: 8, padding: '10px 20px' }}
+          >
+            {!user ? 'Login / Sign Up' : 'Link Codeforces Handle'}
+          </button>
+        )}
       </div>
     );
   }

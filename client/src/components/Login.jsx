@@ -1,16 +1,27 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { motion } from 'framer-motion';
-import { Terminal, Link, ArrowRight, Loader2 } from 'lucide-react';
+import { Terminal, Link, ArrowRight, Loader2, X } from 'lucide-react';
 
-export default function Login() {
-  const { user, dbUser, loginWithGoogle, syncCodeforcesHandle, loading } = useAuth();
+export default function Login({ onClose }) {
+  const { user, dbUser, loginWithGoogle, logout, syncCodeforcesHandle, loading } = useAuth();
   const [handle, setHandle] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    if (!onClose) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const bgStyle = {
-    height: '100%', 
+    position: 'fixed',
+    inset: 0,
+    zIndex: 1000,
     display: 'flex', 
     alignItems: 'center', 
     justifyContent: 'center', 
@@ -19,20 +30,49 @@ export default function Login() {
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
-    position: 'relative'
   };
 
   const overlayStyle = {
     position: 'absolute',
     top: 0, left: 0, right: 0, bottom: 0,
-    background: 'rgba(0, 0, 0, 0.4)',
-    backdropFilter: 'blur(4px)',
+    background: 'rgba(0, 0, 0, 0.55)',
+    backdropFilter: 'blur(6px)',
     zIndex: 0
   };
 
+  const closeBtn = onClose ? (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Back to Editor"
+      title="Back to Editor"
+      style={{
+        position: 'absolute',
+        top: '20px',
+        right: '24px',
+        zIndex: 2,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '8px 12px',
+        borderRadius: '8px',
+        background: 'rgba(17, 17, 17, 0.85)',
+        border: '1px solid var(--border)',
+        color: 'var(--text-secondary)',
+        fontSize: '13px',
+        fontWeight: '500',
+        cursor: 'pointer',
+      }}
+    >
+      <X size={16} />
+      Back to Editor
+    </button>
+  ) : null;
+
   if (loading) {
     return (
-      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)' }}>
+      <div style={{ ...bgStyle, backgroundImage: 'none', background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)' }}>
+        {closeBtn}
         <motion.div 
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
@@ -46,8 +86,9 @@ export default function Login() {
   // Not logged in
   if (!user) {
     return (
-      <div style={bgStyle}>
-        <div style={overlayStyle}></div>
+      <div style={bgStyle} onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
+        <div style={overlayStyle} onClick={() => onClose?.()}></div>
+        {closeBtn}
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -70,7 +111,7 @@ export default function Login() {
             <Terminal size={28} color="var(--text-primary)" />
           </div>
           <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 12px 0', color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>Welcome to CodeUp</h2>
-          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '32px', lineHeight: '1.6' }}>Log in to access your personalized AI Coach, practice analytics, and intelligent problem tracking.</p>
+          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '32px', lineHeight: '1.6' }}>Log in or sign up to access your personalized AI Coach, practice analytics, and intelligent problem tracking.</p>
           
           <button 
             onClick={loginWithGoogle}
@@ -102,7 +143,7 @@ export default function Login() {
   }
 
   // Logged in, but no Codeforces handle
-  if (user && dbUser && !dbUser.cf_handle) {
+  if (user && !dbUser?.cf_handle) {
     const handleSync = async () => {
       if (!handle.trim()) return;
       setSyncing(true);
@@ -116,8 +157,9 @@ export default function Login() {
     };
 
     return (
-      <div style={bgStyle}>
-        <div style={overlayStyle}></div>
+      <div style={bgStyle} onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
+        <div style={overlayStyle} onClick={() => onClose?.()}></div>
+        {closeBtn}
         <motion.div 
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -189,6 +231,22 @@ export default function Login() {
               ) : (
                 <>Connect Account <ArrowRight size={18} /></>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={logout}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '13px',
+                cursor: 'pointer',
+                marginTop: '4px',
+                padding: '6px',
+              }}
+            >
+              Sign out or switch Google account
             </button>
           </div>
           

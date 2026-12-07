@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import Split from 'react-split';
 import SearchBar from './components/SearchBar';
 import ProblemStatement from './components/ProblemStatement';
@@ -9,7 +9,7 @@ import Login from './components/Login';
 import AnalyticsDashboard from './components/AnalyticsDashboard';
 import { useAuth } from './contexts/AuthContext';
 import { fetchProblem, runCode, fetchContest } from './utils/api';
-import { Terminal } from 'lucide-react';
+import { Terminal, LogIn } from 'lucide-react';
 
 // ── Toast notification ────────────────────────────────────────────────────────
 function Toast({ message, type }) {
@@ -31,8 +31,21 @@ export default function App() {
   const [results,    setResults]    = useState(null);
   const [toast,      setToast]      = useState(null);
   const toastTimer = useRef(null);
-  const [viewMode,   setViewMode]   = useState('practice'); // 'practice' | 'analytics'
+  const [viewMode,       setViewMode]       = useState('practice'); // 'practice' | 'analytics'
+  const [showLoginModal, setShowLoginModal] = useState(false);
   const { user, dbUser, loading: authLoading, logout } = useAuth();
+
+  // Auto-open handle-linking step right after OAuth redirect, and close once linked
+  useEffect(() => {
+    if (authLoading) return;
+    if (user && dbUser?.cf_handle) {
+      sessionStorage.removeItem('codeup_oauth_pending');
+      setShowLoginModal(false);
+    } else if (user && !dbUser?.cf_handle && sessionStorage.getItem('codeup_oauth_pending') === '1') {
+      sessionStorage.removeItem('codeup_oauth_pending');
+      setShowLoginModal(true);
+    }
+  }, [authLoading, user, dbUser]);
 
   // ── Contest state ───────────────────────────────────────────────────────
   // contestMode: null  |  { id, name, phase, startTimeSeconds, durationSeconds, problems }
@@ -241,22 +254,6 @@ export default function App() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Show login/onboarding if not fully authenticated and synced
-  if (authLoading) {
-    return (
-      <div className="welcome-state">
-        <div className="loader-wrap">
-          <div className="skeleton title"></div>
-          <div className="skeleton line"></div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user || !dbUser?.cf_handle) {
-    return <Login />;
-  }
-
   return (
     <div className="app">
       {/* ── Top Bar ────────────────────────────────────────────────────── */}
@@ -303,7 +300,7 @@ export default function App() {
           </a>
         )}
 
-        {/* View Toggle & Logout */}
+        {/* View Toggle & Auth */}
         <div style={{ display: 'flex', gap: 12, marginLeft: !contestMode && problem ? '16px' : 'auto' }}>
           <button 
             className={`icon-btn ${viewMode === 'practice' ? 'active' : ''}`}
@@ -317,19 +314,41 @@ export default function App() {
           >
             AI Coach
           </button>
-          <button className="icon-btn" onClick={logout} title="Sign Out">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-          </button>
+          {!user ? (
+            <button
+              className="icon-btn"
+              onClick={() => setShowLoginModal(true)}
+              style={{ borderColor: 'var(--accent)', color: 'var(--text-primary)' }}
+            >
+              <LogIn size={13} />
+              Login / Sign Up
+            </button>
+          ) : (
+            <>
+              {!dbUser?.cf_handle && (
+                <button
+                  className="icon-btn"
+                  onClick={() => setShowLoginModal(true)}
+                  style={{ borderColor: 'var(--accent)', color: 'var(--text-primary)' }}
+                >
+                  Link CF Handle
+                </button>
+              )}
+              <button className="icon-btn" onClick={logout} title="Sign Out">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                  <polyline points="16 17 21 12 16 7"></polyline>
+                  <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
       {/* ── Main Content Area ─────────────────────────────────────────── */}
       {viewMode === 'analytics' ? (
-        <AnalyticsDashboard />
+        <AnalyticsDashboard onOpenAuth={() => setShowLoginModal(true)} />
       ) : (
         <>
           {/* ── Contest Tab Bar — shown below topbar when in contest mode ─── */}
@@ -393,6 +412,9 @@ export default function App() {
 
       {/* ── Toast ──────────────────────────────────────────────────────── */}
       {toast && <Toast message={toast.message} type={toast.type} />}
+
+      {/* ── Optional Login / Sign Up Modal ─────────────────────────────── */}
+      {showLoginModal && <Login onClose={() => setShowLoginModal(false)} />}
     </div>
   );
 }
